@@ -1,272 +1,136 @@
 (() => {
   let schedule = [];
-  let activeShift = null;
-
   const $ = (selector) => document.querySelector(selector);
   const pad = (n) => String(n).padStart(2, "0");
 
-  function normalizeDateOnly(value) {
-    const raw = String(value || "").trim();
-
-    // ISO / YYYY-MM-DD / YYYY-MM-DDT...
-    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
-    if (iso) {
-      return `${iso[1]}-${iso[2]}-${iso[3]}`;
-    }
-
-    // Evita mostrar fechas base de Excel/Sheets como 1899-12-30.
-    return "";
+  function normalizeDate(value) {
+    const m = String(value || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
   }
-
-  function normalizeTimeOnly(value) {
-    const raw = String(value || "").trim();
-
-    const match = raw.match(/(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?/);
-    if (!match) return "";
-
-    return `${String(match[1]).padStart(2, "0")}:${match[2]}`;
+  function normalizeTime(value) {
+    const m = String(value || "").trim().match(/(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?/);
+    return m ? `${pad(m[1])}:${m[2]}` : "";
   }
-
-  function formatDate(dateString) {
-    const normalized = normalizeDateOnly(dateString);
-
-    if (!normalized) {
-      return "Fecha no disponible";
-    }
-
-    const [year, month, day] = normalized.split("-").map(Number);
-
-    return `${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}-${year}`;
+  function formatDate(value) {
+    const d = normalizeDate(value);
+    if (!d) return "Fecha no disponible";
+    const [y,m,day] = d.split("-");
+    return `${day}-${m}-${y}`;
   }
-
-  function formatShiftType(type) {
-    const value = String(type || "").toUpperCase();
-    if (value === "MORNING") return "Mañana";
-    if (value === "AFTERNOON") return "Tarde";
-    return "Turno único";
+  function shiftLabel(value) {
+    const v = String(value || "").toUpperCase();
+    return v === "MORNING" ? "Mañana" : v === "AFTERNOON" ? "Tarde" : "Turno único";
   }
-
   function toDateTime(date, time) {
-    const [y, m, d] = String(date).split("-").map(Number);
-    const [h, min] = String(time).split(":").map(Number);
-    return new Date(y, m - 1, d, h, min, 0, 0);
+    const [y,m,d] = date.split("-").map(Number);
+    const [h,min] = time.split(":").map(Number);
+    return new Date(y,m-1,d,h,min,0,0);
   }
-
-  function withinWindow(shift) {
-    if (!shift.date || !shift.startTime || !shift.endTime) {
-      return false;
-    }
-
-    const now = new Date();
-
-    const start = toDateTime(
-      shift.date,
-      shift.startTime
-    );
-
-    const end = toDateTime(
-      shift.date,
-      shift.endTime
-    );
-
-    if (
-      Number.isNaN(start.getTime()) ||
-      Number.isNaN(end.getTime())
-    ) {
-      return false;
-    }
-
-    const beforeMinutes =
-      Number(
-        window.SAYURI_CONFIG.ATTENDANCE_BEFORE_MINUTES || 120
-      );
-
-    const afterMinutes =
-      Number(
-        window.SAYURI_CONFIG.ATTENDANCE_AFTER_MINUTES || 120
-      );
-
-    const allowedFrom =
-      start.getTime() -
-      beforeMinutes * 60 * 1000;
-
-    const allowedUntil =
-      end.getTime() +
-      afterMinutes * 60 * 1000;
-
-    const nowMs =
-      now.getTime();
-
-    return (
-      nowMs >= allowedFrom &&
-      nowMs <= allowedUntil
-    );
+  function isWindowOpen(item) {
+    const start = toDateTime(item.date, item.startTime);
+    const end = toDateTime(item.date, item.endTime);
+    const before = Number(window.SAYURI_CONFIG.ATTENDANCE_BEFORE_MINUTES || 120);
+    const after = Number(window.SAYURI_CONFIG.ATTENDANCE_AFTER_MINUTES || 120);
+    const now = Date.now();
+    return now >= start.getTime()-before*60000 && now <= end.getTime()+after*60000;
   }
-
-  async function refreshActiveShift() {
-    activeShift = null;
-
-    const candidates = schedule.filter((shift) => withinWindow(shift));
-    for (const shift of candidates) {
-      try {
-        const status = await SayuriAPI.attendanceStatus(shift.assignmentId);
-        if (!status.signed) {
-          activeShift = shift;
-          break;
-        }
-        shift.attendanceSigned = true;
-      } catch (_) {
-        // El estado se volverá a consultar cuando el usuario intente firmar.
-      }
-    }
-
-    const button = $("#sign-btn");
-    const help = $("#attendance-help");
-    const status = $("#sign-status");
-
-    if (!activeShift) {
-      button.disabled = true;
-      help.textContent = "No hay un turno dentro de la ventana de firma en este momento.";
-      return;
-    }
-
-    button.disabled = false;
-    help.textContent =
-      `${formatShiftType(activeShift.shiftType)} · ${activeShift.startTime}–${activeShift.endTime} · ${activeShift.cargo || "Cargo por definir"}`;
-
-    if (status && !activeShift.attendanceSigned) {
-      status.textContent = "";
-    }
+  function esc(v) {
+    return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   }
-
-  function tick() {
-    const now = new Date();
-    $("#clock").textContent = now.toLocaleTimeString("es-CL", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit"
-    });
-
-    refreshActiveShift();
-  }
-
   function renderProfile(worker) {
     const user = SayuriAPI.getSession()?.user || {};
-    const name =
-      [worker?.name, worker?.lastName].filter(Boolean).join(" ") ||
-      [user.name, user.lastName].filter(Boolean).join(" ") ||
-      user.username ||
-      "—";
-
-    document.querySelectorAll("[data-user-name]").forEach((element) => {
-      element.textContent = name;
-    });
-
+    const name = [worker?.name,worker?.lastName].filter(Boolean).join(" ") || user.username || "—";
+    document.querySelectorAll("[data-user-name]").forEach(el => el.textContent = name);
     $("#profile-data").innerHTML = `
       <div><dt>Nombre</dt><dd>${esc(name)}</dd></div>
       <div><dt>Usuario</dt><dd>${esc(user.username || "—")}</dd></div>
       <div><dt>RUT</dt><dd>${esc(worker?.rut || "—")}</dd></div>
       <div><dt>Teléfono</dt><dd>${esc(worker?.phone || "—")}</dd></div>
-      <div><dt>Correo</dt><dd>${esc(worker?.email || "—")}</dd></div>
-    `;
+      <div><dt>Correo</dt><dd>${esc(worker?.email || "—")}</dd></div>`;
   }
-
+  function renderSummary(summary = {}) {
+    $("#signed-total").textContent = Number(summary.totalSigned || 0);
+    const list = $("#signed-by-function");
+    const rows = Object.entries(summary.byFunction || {});
+    list.innerHTML = rows.length ? rows.map(([fn,count]) =>
+      `<div class="worker-stat-row"><span>${esc(fn)}</span><strong>${count}</strong></div>`).join("") :
+      '<p class="muted">Aún no tienes eventos firmados.</p>';
+  }
+  function renderMissed(missed = []) {
+    const box = $("#missed-alerts");
+    box.innerHTML = "";
+    if (!missed.length) {
+      box.innerHTML = '<div class="worker-ok">No tienes turnos pendientes de firma.</div>';
+      return;
+    }
+    box.innerHTML = missed.map(item => `
+      <article class="missed-item">
+        <strong>Firma no registrada · ${esc(formatDate(item.date))}</strong>
+        <span>${esc(shiftLabel(item.shiftType))} · ${esc(item.startTime)}–${esc(item.endTime)} · ${esc(item.cargo)}</span>
+        <small>${item.status === "REJECTED" ? "Asistencia rechazada por administración" : "El período de firma terminó sin registro."}</small>
+      </article>`).join("");
+  }
   function renderSchedule() {
     $("#schedule-count").textContent = schedule.length;
     const box = $("#worker-schedule");
     box.innerHTML = "";
-
     if (!schedule.length) {
       box.innerHTML = '<div class="empty-state">No tienes turnos asignados.</div>';
       return;
     }
-
-    schedule.forEach((shift) => {
+    schedule.forEach(item => {
       const card = document.createElement("article");
       card.className = "schedule-item";
-
-      const signed = Boolean(shift.attendanceSigned);
-
-      const displayTime =
-        `${esc(shift.startTime || "--:--")}–${esc(shift.endTime || "--:--")}`;
-
+      const signed = item.attendanceSigned;
+      const canSign = !signed && isWindowOpen(item) && item.attendanceStatus !== "REJECTED";
+      let state = signed ? (item.attendanceStatus === "ADMIN_VALIDATED" ? "Validada por administración" : "Firmada") :
+        item.attendanceStatus === "REJECTED" ? "Rechazada" :
+        isWindowOpen(item) ? "Firma disponible" : "Programado";
       card.innerHTML = `
-        <div class="schedule-date">
-          <strong>${esc(formatDate(shift.date))}</strong>
-          <small>${esc(formatShiftType(shift.shiftType))}</small>
-        </div>
-        <div>
-          <h3>${esc(shift.cargo || "Función no definida")}</h3>
-          <p>${displayTime}</p>
-        </div>
-        <span class="schedule-status ${signed ? "signed" : ""}">
-          ${signed ? "Asistencia firmada" : "Programado"}
-        </span>
-      `;
-
+        <div class="schedule-date"><strong>${esc(formatDate(item.date))}</strong><small>${esc(shiftLabel(item.shiftType))}</small></div>
+        <div class="schedule-details"><h3>${esc(item.cargo || "Función no definida")}</h3><p>${esc(item.startTime)}–${esc(item.endTime)}</p></div>
+        <div class="schedule-sign-action">
+          <span class="schedule-status ${signed ? "signed" : ""}">${esc(state)}</span>
+          ${canSign ? `<button class="sign-button sign-individual" type="button" data-assignment="${esc(item.assignmentId)}">Firmar este turno</button>` : ""}
+        </div>`;
       box.appendChild(card);
     });
+    box.querySelectorAll("[data-assignment]").forEach(btn => {
+      btn.addEventListener("click", () => signAssignment(btn.dataset.assignment, btn));
+    });
   }
-
   async function load() {
     try {
       const result = await SayuriAPI.workerSchedule();
-      schedule = (result.schedule || []).map((item) => ({
-        ...item,
-        date: normalizeDateOnly(item.date),
-        startTime: normalizeTimeOnly(item.startTime),
-        endTime: normalizeTimeOnly(item.endTime),
-        attendanceSigned: false
+      schedule = (result.schedule || []).map(item => ({
+        ...item, date: normalizeDate(item.date), startTime: normalizeTime(item.startTime),
+        endTime: normalizeTime(item.endTime), attendanceSigned: Boolean(item.attendanceSigned)
       }));
-
       renderProfile(result.worker || {});
+      renderSummary(result.attendanceSummary || {});
+      renderMissed(result.missed || []);
       renderSchedule();
-      await refreshActiveShift();
     } catch (error) {
-      $("#worker-schedule").innerHTML =
-        `<div class="empty-state">${esc(error.message)}</div>`;
+      $("#worker-schedule").innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
     }
   }
-
-  async function signCurrentAttendance() {
-    if (!activeShift) return;
-
-    const button = $("#sign-btn");
-    const status = $("#sign-status");
-
+  async function signAssignment(assignmentId, button) {
     button.disabled = true;
-    status.textContent = "Registrando asistencia…";
-
+    button.textContent = "Registrando…";
     try {
-      const result = await SayuriAPI.signAttendance(activeShift.assignmentId);
-      activeShift.attendanceSigned = true;
-      status.textContent =
-        `Asistencia registrada a las ${new Date(result.serverTime || Date.now()).toLocaleTimeString("es-CL", {
-          hour: "2-digit",
-          minute: "2-digit"
-        })}`;
-      renderSchedule();
-      await refreshActiveShift();
+      await SayuriAPI.signAttendance(assignmentId);
+      await load(); // refresca estadísticas, avisos y botón: la firma desaparece de pendientes
     } catch (error) {
-      status.textContent = error.message;
-      await refreshActiveShift();
+      button.disabled = false;
+      button.textContent = "Reintentar firma";
+      alert(error.message);
     }
   }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    $("#sign-btn").addEventListener("click", signCurrentAttendance);
-    load();
-    tick();
-    setInterval(tick, 15000);
-  });
-
-  function esc(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[char]));
+  function tick() {
+    $("#clock").textContent = new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
   }
+  document.addEventListener("DOMContentLoaded", () => {
+    load(); tick(); setInterval(tick,1000);
+    setInterval(load,60000);
+  });
 })();

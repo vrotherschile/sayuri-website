@@ -113,3 +113,26 @@ Los bonos son acumulativos y retroactivos:
 - Masajista: 10+ eventos = +$1.000/evento; 15+ eventos = +$2.000/evento.
 - Manicurista: 15+ eventos = +$1.000/evento.
 - Tatuador(a): sin bono.
+
+
+## Actualización v7: experiencia de firma del trabajador
+
+- Cada asignación muestra su propio botón **Firmar este turno** cuando el servidor permite firmar.
+- El resumen de eventos cuenta únicamente estados `SIGNED` y `ADMIN_VALIDATED`, agrupados por función.
+- Los turnos cuya ventana de firma terminó y no tienen una asistencia válida aparecen en **Turnos sin firma**.
+- Al firmar, validar administrativamente o actualizar la página, el aviso se recalcula desde el backend y desaparece cuando el estado queda `SIGNED` o `ADMIN_VALIDATED`.
+- El estado `REJECTED` continúa visible como incidencia y no suma al total firmado.
+
+### Alertas por WhatsApp: integración requerida
+
+La versión v7 deja preparado el flujo de interfaz y los datos de asistencia, pero **no envía mensajes WhatsApp automáticamente**. No es posible activar envíos reales sin una cuenta y credenciales del proveedor. La vía recomendada es WhatsApp Business Platform (Cloud API de Meta), no automatizar WhatsApp Web.
+
+Para habilitarla se requiere:
+1. Cuenta de Meta Business verificada y una aplicación con WhatsApp configurado.
+2. Un número de WhatsApp Business y su `Phone Number ID`.
+3. Token de acceso de larga duración guardado en `PropertiesService` de Apps Script (nunca en JavaScript público ni en el repositorio).
+4. Consentimiento explícito de cada trabajador para recibir avisos y teléfonos en formato internacional `+56...`.
+5. Plantillas de mensajes aprobadas por Meta para avisos proactivos fuera de la ventana de atención de 24 horas.
+6. Activadores temporales de Apps Script que revisen los turnos próximos y envíen un aviso al inicio de la ventana (2 horas antes del turno) y otro antes de su cierre (2 horas antes del fin de la ventana: turno termina + 2 horas). Se debe guardar un registro de notificaciones enviadas para evitar duplicados.
+
+Alternativa de menor complejidad: correo electrónico automático o notificaciones push/web, pero para WhatsApp proactivo la opción oficial es Cloud API. El envío debe implementarse en backend y probarse con un número autorizado antes de habilitarlo para todo el equipo.

@@ -34,24 +34,25 @@
   <div id="clock" class="live-clock"></div>
 </section>
 
-<section class="card attendance-live">
-  <div class="live-copy">
-    <span class="live-dot"></span>
-    <p class="eyebrow">Asistencia en tiempo real</p>
-    <h2>¿Tienes un turno activo?</h2>
-    <p id="attendance-help">Buscando tu próximo turno…</p>
+<section class="card worker-alert-card">
+  <p class="eyebrow">Atención</p>
+  <h2>Turnos sin firma</h2>
+  <div id="missed-alerts"><p class="muted">Revisando tus asistencias…</p></div>
+</section>
+
+<section class="card worker-stats-card">
+  <div class="section-row">
+    <div><p class="eyebrow">Mi historial</p><h2>Eventos firmados</h2></div>
+    <strong id="signed-total" class="count-pill">0</strong>
   </div>
-  <div class="attendance-action">
-    <button id="sign-btn" class="sign-button" type="button" disabled>Firmar asistencia</button>
-    <span id="sign-status" class="sign-status"></span>
-  </div>
+  <div id="signed-by-function"><p class="muted">Cargando estadísticas…</p></div>
 </section>
 
 <section class="card">
   <div class="section-row">
     <div>
       <p class="eyebrow">Mi calendario</p>
-      <h2>Turnos asignados</h2>
+      <h2>Mis firmas y turnos</h2>
     </div>
     <span id="schedule-count" class="count-pill">0</span>
   </div>
