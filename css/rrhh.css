@@ -169,3 +169,6 @@
 @media (max-width: 620px) {
   .worker-earnings-summary { grid-template-columns: 1fr; }
 }
+
+/* Remuneraciones simplificadas del perfil de trabajadora */
+.worker-event-value-list{display:grid;gap:8px;margin-top:12px}.worker-event-value{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border,#eadfe6);border-radius:12px}.worker-event-value span{color:var(--muted,#777);font-size:.9rem}.worker-earnings-total{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px 12px;border-radius:12px;background:#f8edf4}.worker-earnings-total strong{font-size:1.1rem}.payroll-worker-lifetime td{background:#f8edf4;text-align:right;padding:12px;font-weight:600;border-bottom:2px solid #ead6e3}

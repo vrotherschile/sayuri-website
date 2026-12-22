@@ -17,6 +17,7 @@
     };
   }
 
+  let lifetimeByWorker = {};
   function render(result) {
     const rows = result.rows || [];
     const totals = result.totals || {};
@@ -49,18 +50,25 @@
             </tr>
           </thead>
           <tbody>
-            ${rows.map(r => `
-              <tr>
-                <td><strong>${esc(r.workerName)}</strong></td>
-                <td><span class="function-badge">${esc(r.funcion)}</span></td>
-                <td>${Number(r.eventCount || 0)}</td>
-                <td>${Number(r.signatureCount || 0)}</td>
-                <td>${fmt(r.payPerEvent)}</td>
-                <td>${fmt(r.bonusTotal)}</td>
-                <td><strong>${fmt(r.totalPay)}</strong></td>
-                <td><strong>${fmt(r.effectivePayment)}</strong></td>
-              </tr>
-            `).join("")}
+            ${(() => {
+              const output = [];
+              let previousWorker = null;
+              let previousWorkerName = "";
+              rows.forEach((r, index) => {
+                if (previousWorker !== null && previousWorker !== r.workerId) {
+                  const historical = lifetimeByWorker[previousWorker];
+                  output.push(`<tr class="payroll-worker-lifetime"><td colspan="8"><strong>Total histórico de ${esc(previousWorkerName)}:</strong> <strong>${fmt(historical?.totalFinalEarnings || 0)}</strong></td></tr>`);
+                }
+                output.push(`<tr><td><strong>${esc(r.workerName)}</strong></td><td><span class="function-badge">${esc(r.funcion)}</span></td><td>${Number(r.eventCount || 0)}</td><td>${Number(r.signatureCount || 0)}</td><td>${fmt(r.payPerEvent)}</td><td>${fmt(r.bonusTotal)}</td><td><strong>${fmt(r.totalPay)}</strong></td><td><strong>${fmt(r.effectivePayment)}</strong></td></tr>`);
+                previousWorker = r.workerId;
+                previousWorkerName = r.workerName;
+              });
+              if (previousWorker !== null) {
+                const historical = lifetimeByWorker[previousWorker];
+                output.push(`<tr class="payroll-worker-lifetime"><td colspan="8"><strong>Total histórico de ${esc(previousWorkerName)}:</strong> <strong>${fmt(historical?.totalFinalEarnings || 0)}</strong></td></tr>`);
+              }
+              return output.join("");
+            })()}
           </tbody>
           <tfoot>
             <tr>
@@ -89,8 +97,9 @@
         SayuriAPI.payrollSummary(range.startDate, range.endDate),
         SayuriAPI.payrollLifetimeSummary()
       ]);
+      lifetimeByWorker = {};
+      (lifetime.workers || []).forEach(worker => { lifetimeByWorker[String(worker.workerId)] = worker; });
       render(result);
-      $("#payroll-lifetime-total").textContent = fmt(lifetime.totalFinalEarnings);
       $("#payroll-message").textContent =
         `Período: ${range.startDate} al ${range.endDate}. "Eventos" son asignaciones; "Firmas" son asistencias válidas, ya sean firmadas por la trabajadora o validadas administrativamente. El pago efectivo considera únicamente las asistencias válidas. Los bonos mantienen el cálculo retroactivo según los eventos acumulados de cada función.`;
     } catch (error) {

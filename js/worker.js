@@ -56,6 +56,16 @@
       `<div class="worker-stat-row"><span>${esc(fn)}</span><strong>${count}</strong></div>`).join("") :
       '<p class="muted">Aún no tienes eventos firmados.</p>';
   }
+  const money = (value) => new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(Number(value || 0));
+  function renderEventValues(result = {}) {
+    const box = $("#worker-event-values");
+    const events = result.events || [];
+    if (!events.length) {
+      box.innerHTML = '<p class="muted">Todavía no tienes eventos con asistencia válida.</p><div class="worker-earnings-total"><span>Total</span><strong>$0</strong></div>';
+      return;
+    }
+    box.innerHTML = `<div class="worker-event-value-list">${events.map((event, index) => `<div class="worker-event-value"><span>Evento ${index + 1}</span><strong>${money(event.value)}</strong></div>`).join("")}</div><div class="worker-earnings-total"><span>Total</span><strong>${money(result.totalEarnings)}</strong></div>`;
+  }
   function renderMissed(missed = []) {
     const box = $("#missed-alerts");
     box.innerHTML = "";
@@ -101,7 +111,8 @@
   }
   async function load() {
     try {
-      const result = await SayuriAPI.workerSchedule();
+      const [result, earnings] = await Promise.all([SayuriAPI.workerSchedule(), SayuriAPI.workerEarnings()]);
+      renderEventValues(earnings);
       schedule = (result.schedule || []).map(item => ({
         ...item, date: normalizeDate(item.date), startTime: normalizeTime(item.startTime),
         endTime: normalizeTime(item.endTime), attendanceSigned: Boolean(item.attendanceSigned)
@@ -112,6 +123,8 @@
       renderSchedule();
     } catch (error) {
       $("#worker-schedule").innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
+      const earningsBox = $("#worker-event-values");
+      if (earningsBox) earningsBox.innerHTML = `<p class="muted">${esc(error.message)}</p>`;
     }
   }
   async function signAssignment(assignmentId, button) {
