@@ -116,7 +116,8 @@
     <div><span>Firmas</span><strong id="payroll-signature-count">0</strong></div>
     <div><span>Bonos</span><strong id="payroll-bonus-total">$0</strong></div>
     <div><span>Total a pagar</span><strong id="payroll-total">$0</strong></div>
-    <div><span>Pago efectivo</span><strong id="payroll-effective-total">$0</strong></div>
+    <div><span>Pago efectivo del mes</span><strong id="payroll-effective-total">$0</strong></div>
+    <div class="payroll-lifetime-metric"><span>Ganancias finales acumuladas</span><strong id="payroll-lifetime-total">$0</strong></div>
   </div>
 
   <div id="payroll-table">
@@ -214,6 +215,16 @@
     <p class="form-message" id="shift-message"></p>
   </form>
 </section>
+</div>
+
+<div class="modal-backdrop" id="worker-earnings-modal" hidden>
+  <section class="modal worker-earnings-modal" role="dialog" aria-modal="true" aria-labelledby="worker-earnings-title">
+    <button class="modal-close" id="close-worker-earnings" type="button" aria-label="Cerrar">×</button>
+    <p class="eyebrow">Perfil económico individual</p>
+    <h2 id="worker-earnings-title">Historial de eventos</h2>
+    <p id="worker-earnings-subtitle">Eventos con asistencia válida.</p>
+    <div id="worker-earnings-content"><div class="loading">Cargando historial…</div></div>
+  </section>
 </div>
 </body>
 </html>

@@ -99,12 +99,16 @@
     state.workers.forEach((worker) => {
       const fullName = [worker.name, worker.lastName].filter(Boolean).join(" ");
       const element = document.createElement("article");
-      element.className = "worker-chip";
+      element.className = "worker-chip worker-profile-trigger";
+      element.tabIndex = 0;
+      element.setAttribute("role", "button");
+      element.setAttribute("aria-label", "Ver historial económico de " + (fullName || worker.username));
+      element.dataset.workerId = worker.workerId;
       element.innerHTML = `
         <div class="avatar">${esc((worker.name || worker.username || "?").charAt(0).toUpperCase())}</div>
         <div>
           <strong>${esc(fullName || worker.username)}</strong>
-          <small>${"Trabajadora activa"} · ${esc(worker.username || "")}</small>
+          <small>Ver perfil económico · ${esc(worker.username || "")}</small>
         </div>
       `;
       box.appendChild(element);
@@ -566,6 +570,62 @@
     }
   }
 
+
+  async function openWorkerEarnings(workerId) {
+    const modal = $("#worker-earnings-modal");
+    const content = $("#worker-earnings-content");
+    modal.hidden = false;
+    content.innerHTML = '<div class="loading">Cargando historial económico…</div>';
+
+    try {
+      const result = await SayuriAPI.workerEarnings(workerId);
+      const events = result.events || [];
+      const total = Number(result.totalEarnings || 0);
+      const fmt = (n) => new Intl.NumberFormat("es-CL", {
+        style: "currency", currency: "CLP", maximumFractionDigits: 0
+      }).format(Number(n || 0));
+      const dateFmt = (value) => {
+        const s = String(value || "").slice(0,10);
+        const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
+      };
+      $("#worker-earnings-title").textContent =
+        `${result.worker?.name || ""} ${result.worker?.lastName || ""}`.trim() || "Historial de eventos";
+
+      if (!events.length) {
+        content.innerHTML = '<div class="empty-state">Esta persona todavía no tiene eventos con asistencia firmada o validada.</div>';
+        return;
+      }
+
+      content.innerHTML = `
+        <div class="worker-earnings-summary">
+          <div><span>Eventos válidos</span><strong>${Number(result.totalEvents || events.length)}</strong></div>
+          <div><span>Total a recibir</span><strong>${fmt(total)}</strong></div>
+        </div>
+        <div class="table-wrap">
+          <table class="payroll-table">
+            <thead><tr><th>Fecha</th><th>Horario</th><th>Función</th><th>Valor</th></tr></thead>
+            <tbody>
+              ${events.map(e => `
+                <tr>
+                  <td>${esc(dateFmt(e.date))}</td>
+                  <td>${esc(String(e.startTime || "").slice(0,5))}–${esc(String(e.endTime || "").slice(0,5))}</td>
+                  <td>${esc(e.function || "")}</td>
+                  <td><strong>${fmt(e.value)}</strong></td>
+                </tr>`).join("")}
+            </tbody>
+            <tfoot><tr><td colspan="3"><strong>Total de eventos</strong></td><td><strong>${fmt(total)}</strong></td></tr></tfoot>
+          </table>
+        </div>`;
+    } catch (error) {
+      content.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
+    }
+  }
+
+  function closeWorkerEarnings() {
+    $("#worker-earnings-modal").hidden = true;
+  }
+
   function formatAttendanceStatus(status) {
     const value = String(status || "").toUpperCase();
     if (value === "ADMIN_VALIDATED") return "Validada por admin";
@@ -602,5 +662,18 @@
     $("#delete-shift").addEventListener("click", deleteCurrentShift);
     $("#refresh-attendance").addEventListener("click", renderAttendance);
     $("#refresh-pending-attendance").addEventListener("click", renderPendingAttendance);
+    $("#workers-list").addEventListener("click", (event) => {
+      const card = event.target.closest("[data-worker-id]");
+      if (card) openWorkerEarnings(card.dataset.workerId);
+    });
+    $("#workers-list").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const card = event.target.closest("[data-worker-id]");
+      if (card) { event.preventDefault(); openWorkerEarnings(card.dataset.workerId); }
+    });
+    $("#close-worker-earnings").addEventListener("click", closeWorkerEarnings);
+    $("#worker-earnings-modal").addEventListener("click", (event) => {
+      if (event.target.id === "worker-earnings-modal") closeWorkerEarnings();
+    });
   });
 })();

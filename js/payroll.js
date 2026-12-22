@@ -85,8 +85,12 @@
 
     try {
       const range = monthRange();
-      const result = await SayuriAPI.payrollSummary(range.startDate, range.endDate);
+      const [result, lifetime] = await Promise.all([
+        SayuriAPI.payrollSummary(range.startDate, range.endDate),
+        SayuriAPI.payrollLifetimeSummary()
+      ]);
       render(result);
+      $("#payroll-lifetime-total").textContent = fmt(lifetime.totalFinalEarnings);
       $("#payroll-message").textContent =
         `Período: ${range.startDate} al ${range.endDate}. "Eventos" son asignaciones; "Firmas" son asistencias válidas, ya sean firmadas por la trabajadora o validadas administrativamente. El pago efectivo considera únicamente las asistencias válidas. Los bonos mantienen el cálculo retroactivo según los eventos acumulados de cada función.`;
     } catch (error) {

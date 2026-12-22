@@ -146,6 +146,8 @@
     adminValidateAttendance: (assignmentId, validationReason) => request("adminValidateAttendance", { token: getSession()?.token, assignmentId, validationReason }),
     adminRejectAttendance: (assignmentId, validationReason) => request("adminRejectAttendance", { token: getSession()?.token, assignmentId, validationReason }),
     payrollSummary: (startDate, endDate) => request("payrollSummary", { token: getSession()?.token, startDate, endDate }),
+    payrollLifetimeSummary: () => request("payrollLifetimeSummary", { token: getSession()?.token }),
+    workerEarnings: workerId => request("workerEarnings", { token: getSession()?.token, workerId }),
     ensureAuthenticated
   };
 

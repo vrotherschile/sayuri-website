@@ -119,3 +119,53 @@
   .schedule-sign-action { width:100%; align-items:stretch; }
   .schedule-sign-action .sign-individual { width:100%; }
 }
+
+
+/* Perfiles económicos individuales */
+.worker-profile-trigger {
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.worker-profile-trigger:hover,
+.worker-profile-trigger:focus-visible {
+  transform: translateY(-2px);
+  outline: 2px solid rgba(118,38,95,.28);
+  outline-offset: 2px;
+}
+.payroll-lifetime-metric {
+  border: 1px solid rgba(118,38,95,.24);
+  border-radius: 12px;
+  padding: 14px;
+  background: rgba(118,38,95,.06);
+}
+.payroll-lifetime-metric strong {
+  color: #76265f;
+}
+.worker-earnings-modal {
+  width: min(920px, calc(100vw - 28px));
+  max-height: 90vh;
+  overflow: auto;
+}
+.worker-earnings-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.worker-earnings-summary > div {
+  border: 1px solid var(--border, #e5e1e5);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 6px;
+}
+.worker-earnings-summary span {
+  color: var(--muted, #777);
+  font-size: .88rem;
+}
+.worker-earnings-summary strong {
+  font-size: 1.2rem;
+}
+@media (max-width: 620px) {
+  .worker-earnings-summary { grid-template-columns: 1fr; }
+}
